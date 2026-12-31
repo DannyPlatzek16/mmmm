@@ -4,7 +4,8 @@
 // Input:  assets/words.json — [{ "text", "start", "end" }, …] in seconds relative to
 //         the start of assets/voice.mp3 (scripts/voice.py writes it from edge-tts).
 //         When the file is missing, the built-in estimate of the German read is used.
-// Output: compositions/captions.html — word groups as timed caption clips.
+// Output: compositions/captions.html — word groups as timed caption lines: the
+//         timeline shows one group at a time, fades it out and hides it again.
 //
 // Run: node scripts/make-captions.mjs
 
@@ -23,6 +24,7 @@ const LEAD = 0.06; // a group opens just before its first word
 const TAIL = 0.16; // and closes just after its last word
 const GAP = 0.02; // breathing room between two groups
 const MIN_START = 0.12; // a caption at exactly 0 s looks pre-existing
+const MIN_DURATION = 0.2;
 const KEY_WORDS = new Set(["versteckt"]); // the payoff word gets the accent colour
 
 // The spoken German read, relative to the audio file, used until voice.py has run.
@@ -49,6 +51,7 @@ const round2 = (n) => Math.round(n * 100) / 100;
 const f = (n) => round2(n).toFixed(2);
 const escapeHtml = (s) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const isKeyWord = (text) => KEY_WORDS.has(text.toLowerCase().replace(/[^\p{L}]/gu, ""));
 
 const wordsPath = join(ROOT, "assets", "words.json");
 const source = existsSync(wordsPath)
@@ -61,7 +64,14 @@ const words = source
     start: round2(Number(w.start) + AUDIO_OFFSET),
     end: round2(Number(w.end) + AUDIO_OFFSET),
   }))
-  .filter((w) => w.text && Number.isFinite(w.start) && Number.isFinite(w.end) && w.end > w.start);
+  .filter(
+    (w) =>
+      w.text &&
+      Number.isFinite(w.start) &&
+      Number.isFinite(w.end) &&
+      w.end > w.start &&
+      w.start < CLIP_DURATION - MIN_DURATION,
+  );
 
 if (words.length === 0) {
   throw new Error("No words to caption: assets/words.json is empty.");
@@ -81,16 +91,15 @@ for (const word of words) {
 if (current.length) groups.push(current);
 
 // One group on screen at a time: open on its first word, close before the next opens.
+const groupStart = (group) =>
+  round2(Math.max(MIN_START, Math.min(CLIP_DURATION - MIN_DURATION, group[0].start - LEAD)));
+
 const windows = groups.map((group, i) => {
-  const start = round2(Math.max(MIN_START, group[0].start - LEAD));
-  const nextStart =
-    i + 1 < groups.length
-      ? Math.max(MIN_START, groups[i + 1][0].start - LEAD)
-      : Number.POSITIVE_INFINITY;
-  let end = round2(
-    Math.min(CLIP_DURATION, group[group.length - 1].end + TAIL, nextStart - GAP),
-  );
-  if (end <= start + 0.2) end = round2(Math.min(CLIP_DURATION, start + 0.2));
+  const start = groupStart(group);
+  const nextStart = i + 1 < groups.length ? groupStart(groups[i + 1]) : Number.POSITIVE_INFINITY;
+  const wanted = Math.min(CLIP_DURATION, group[group.length - 1].end + TAIL, nextStart - GAP);
+  let end = round2(Math.max(start + MIN_DURATION, wanted));
+  end = round2(Math.min(end, CLIP_DURATION));
   return { start, end, duration: round2(end - start) };
 });
 
@@ -100,29 +109,29 @@ const keyLines = [];
 
 groups.forEach((group, g) => {
   const id = `cap-${g + 1}`;
-  const { start, end, duration } = windows[g];
+  const { start, end } = windows[g];
   const spans = group
     .map((word, k) => {
-      const isKey = KEY_WORDS.has(word.text.toLowerCase().replace(/[^\p{L}]/gu, ""));
-      return `<span id="${id}-w${k + 1}" class="cap-word${isKey ? " is-key" : ""}">${escapeHtml(word.text)}</span>`;
+      const key = isKeyWord(word.text);
+      return `<span id="${id}-w${k + 1}" class="cap-word${key ? " is-key" : ""}">${escapeHtml(word.text)}</span>`;
     })
     .join("");
 
   groupBlocks.push(
-    `    <div id="${id}" class="clip cap-group" data-start="${f(start)}" data-duration="${f(duration)}" data-track-index="0">\n` +
+    `    <div id="${id}" class="cap-group">\n` +
       `      <div id="${id}-line" class="cap-line">${spans}</div>\n` +
       `    </div>`,
   );
 
   tweenLines.push(
+    `      tl.set("#${id}", { visibility: "visible", opacity: 1 }, ${f(start)});`,
     `      tl.fromTo("#${id}-line", { y: 26, scale: 0.96 }, { y: 0, scale: 1, duration: 0.14, ease: "power3.out" }, ${f(start)});`,
     `      tl.to("#${id}", { opacity: 0, duration: 0.10, ease: "power2.in" }, ${f(end - 0.1)});`,
-    `      tl.set("#${id}", { opacity: 0, visibility: "hidden" }, ${f(end)});`,
+    `      tl.set("#${id}", { visibility: "hidden", opacity: 0 }, ${f(end)});`,
   );
 
   group.forEach((word, k) => {
-    const isKey = KEY_WORDS.has(word.text.toLowerCase().replace(/[^\p{L}]/gu, ""));
-    if (!isKey) return;
+    if (!isKeyWord(word.text)) return;
     keyLines.push(
       `      // key word: ${word.text}`,
       `      tl.to("#${id}-w${k + 1}", { scale: 1.12, duration: 0.12, ease: "power2.out" }, ${f(word.start)});`,
@@ -140,20 +149,22 @@ const html = `<template>
     }
     .cap-group {
       position: absolute;
-      left: 108px;
-      right: 108px;
+      left: 150px;
+      right: 150px;
       bottom: 700px;
       text-align: center;
+      opacity: 0;
+      visibility: hidden;
     }
     .cap-line {
       display: inline-block;
-      padding: 10px 26px 14px;
-      border-radius: 20px;
+      padding: 8px 22px 12px;
+      border-radius: 18px;
       background: rgba(12, 10, 9, 0.34);
       color: #ffffff;
       font-family: "Montserrat", "Inter", sans-serif;
       font-weight: 900;
-      font-size: 60px;
+      font-size: 54px;
       line-height: 1.06;
       letter-spacing: -0.015em;
       white-space: nowrap;
