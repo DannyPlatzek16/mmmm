@@ -25,7 +25,8 @@ ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
 
 async def synthesize(voice: str) -> list[dict]:
-    communicate = edge_tts.Communicate(TEXT, voice, rate=RATE)
+    # edge-tts >= 7 sends SentenceBoundary by default; ask for word markers.
+    communicate = edge_tts.Communicate(TEXT, voice, rate=RATE, boundary="WordBoundary")
     words = []
     with open(ASSETS / "voice.mp3", "wb") as audio:
         async for chunk in communicate.stream():
