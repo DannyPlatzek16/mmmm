@@ -30,8 +30,13 @@ Videomodell-Abo, kein Wasserzeichen:
 Nichts mehr von Hand: Der Workflow erzeugt die Stimme, ruft den kostenlosen
 LongCat-Video-Avatar-Space per API auf (`scripts/avatar.py`), legt dessen Ergebnis
 als `assets/avatar.mp4` ab und rendert die MP4. Der Space läuft auf ZeroGPU ohne
-Kosten und ohne API-Schlüssel; falls die Warteschlange oder das Kontingent streikt,
-kann man ihn auch im Browser öffnen (<https://huggingface.co/spaces/victor/LongCat-Video-Avatar-1.5>),
+Kosten; für einen einzelnen Aufruf verlangt er aber eine Anmeldung – ein kostenloses
+Hugging-Face-Konto genügt. Dessen Lese-Token (Settings → Access Tokens → Read) als
+GitHub-Repository-Secret `HF_TOKEN` hinterlegen (Repo → Settings → Secrets and
+variables → Actions → New repository secret); ohne Token bricht der Avatar-Schritt
+mit „requested GPU duration (480s) is larger than the maximum allowed" ab.
+Falls die Warteschlange oder das Kontingent streikt, kann man den Space auch im
+Browser öffnen (<https://huggingface.co/spaces/victor/LongCat-Video-Avatar-1.5>),
 dort `assets/woman-reference.png` und `assets/voice.mp3` hochladen, das Video
 herunterladen und als `assets/avatar.mp4` committen.
 

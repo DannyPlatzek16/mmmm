@@ -44,6 +44,8 @@ jobs:
 
       - name: Generate the base footage (free LongCat Video Avatar Space)
         if: ${{ hashFiles('assets/avatar.mp4') == '' }}
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
           pip install gradio_client
           python scripts/avatar.py

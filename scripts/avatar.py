@@ -9,6 +9,7 @@ The Space's API (as of its current config):
   POST /gradio_api/call/generate
   inputs: image_path, audio_path, prompt, resolution, seed, vocal_mode, acceleration
 """
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -36,7 +37,10 @@ def main() -> None:
         if not path.exists():
             sys.exit(f"Missing {path}")
 
-    client = Client(SPACE)
+    # A free Hugging Face token (repo secret HF_TOKEN) raises the ZeroGPU
+    # per-call duration limit; anonymous calls may be refused for this Space.
+    hf_token = os.environ.get("HF_TOKEN") or None
+    client = Client(SPACE, hf_token=hf_token) if hf_token else Client(SPACE)
     result = client.predict(
         image_path=handle_file(str(image)),
         audio_path=handle_file(str(audio)),
