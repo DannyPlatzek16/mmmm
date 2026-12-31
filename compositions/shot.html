@@ -1,0 +1,65 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #0b0a09;
+    }
+    #shot-camera {
+      position: absolute;
+      inset: 0;
+      transform-origin: 50% 44%;
+    }
+    #avatar-video {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      background: #0b0a09;
+    }
+  </style>
+
+  <div id="root" data-composition-id="shot" data-width="1080" data-height="1920">
+    <div id="shot-camera">
+      <video
+        id="avatar-video"
+        class="clip"
+        data-start="0"
+        data-duration="6"
+        data-track-index="0"
+        src="assets/avatar.mp4"
+        poster="assets/woman-reference.png"
+        muted
+        playsinline
+      ></video>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+
+      // Handheld push-in in one direction: first the small lean toward the lens as she
+      // raises her eyebrows, then the larger push as the product comes toward the camera.
+      tl.set("#shot-camera", { scale: 1, x: -6, y: 4, rotation: -0.3 }, 0);
+      tl.to(
+        "#shot-camera",
+        {
+          keyframes: [
+            { scale: 1.018, x: -3, y: 2, rotation: -0.15, duration: 1.2, ease: "power2.out" },
+            { scale: 1.024, x: -1, y: 1, rotation: -0.05, duration: 0.5, ease: "none" },
+            { scale: 1.058, x: 4, y: -6, rotation: 0.2, duration: 2.6, ease: "power2.inOut" },
+            { scale: 1.066, x: 6, y: -8, rotation: 0.3, duration: 1.7, ease: "sine.out" },
+          ],
+        },
+        0,
+      );
+
+      window.__timelines["shot"] = tl;
+    })();
+  </script>
+</template>

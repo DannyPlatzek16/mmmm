@@ -1,0 +1,67 @@
+name: Render pet-hair video (9:16, 6 s)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, main]
+    paths:
+      - "index.html"
+      - "compositions/**"
+      - "assets/**"
+      - "scripts/**"
+      - ".github/workflows/render.yml"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Install voice tool (edge-tts, free)
+        run: pip install edge-tts
+
+      - name: German voiceover and word timings
+        run: python scripts/voice.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voiceover
+          path: assets/voice.mp3
+
+      - name: Caption timings from the voiceover
+        run: node scripts/make-captions.mjs
+
+      - name: Generate the base footage (free LongCat Video Avatar Space)
+        if: ${{ hashFiles('assets/avatar.mp4') == '' }}
+        run: |
+          pip install gradio_client
+          python scripts/avatar.py
+
+      - name: Require the base footage
+        run: |
+          test -f assets/avatar.mp4 || {
+            echo "::error::assets/avatar.mp4 is missing. Generate it with the free LongCat Video Avatar Space (see README), drop it into assets/ and push again."
+            exit 1
+          }
+
+      - name: HyperFrames check
+        run: npx --yes hyperframes check
+
+      - name: Render MP4
+        run: npx --yes hyperframes render --output out/pet-hair-remover-9x16.mp4 --quality delivery
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pet-hair-remover-9x16
+          path: out/pet-hair-remover-9x16.mp4
