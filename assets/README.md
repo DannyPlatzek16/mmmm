@@ -10,7 +10,7 @@ Alle Dateien kommen hier in diesen Ordner. Der Name muss genau so bleiben, weil
 | `product-reference-rolling.png`  | Produktaufnahme: beidseitiges Rollen                                               |
 | `product-reference-steps.png`    | Produktaufnahme: die vier Anwendungsschritte                                       |
 | `product-reference-washable.png` | Produktaufnahme: abwaschbar (rosa Variante)                                        |
-| `voice.mp3`                      | kostenlos erzeugt von `scripts/voice.py` (Edge TTS, Stimme `de-DE-SerenaNeural`)   |
+| `voice.mp3`                      | kostenlos erzeugt von `scripts/voice.py` (Edge TTS, deutsche Frauenstimme)          |
 | `words.json`                     | schreibt `scripts/voice.py` mit dazu – Wort-Zeitstempel für die Untertitel         |
 | `avatar.mp4`                     | kostenloser Avatar-Clip (ca. 6 s, Hochformat) aus dem LongCat-Video-Avatar-Space   |
 

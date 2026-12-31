@@ -17,15 +17,15 @@ TEXT = (
     "Warte mal! Wenn du Haustiere hast, musst du sehen, "
     "was sich alles in deinem Teppich versteckt!"
 )
-VOICE = "de-DE-SerenaNeural"  # energetic German female voice
+# Edge voices are occasionally unavailable; try these German female voices in order.
+VOICES = ["de-DE-AmalaNeural", "de-DE-KatjaNeural", "de-DE-SeraphinaMultilingualNeural"]
 RATE = "+8%"
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
 
-async def main() -> None:
-    ASSETS.mkdir(parents=True, exist_ok=True)
-    communicate = edge_tts.Communicate(TEXT, VOICE, rate=RATE)
+async def synthesize(voice: str) -> list[dict]:
+    communicate = edge_tts.Communicate(TEXT, voice, rate=RATE)
     words = []
     with open(ASSETS / "voice.mp3", "wb") as audio:
         async for chunk in communicate.stream():
@@ -40,10 +40,31 @@ async def main() -> None:
                         "end": round(start + chunk["duration"] / 10_000_000, 3),
                     }
                 )
-    (ASSETS / "words.json").write_text(
-        json.dumps(words, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
-    print(f"Wrote assets/voice.mp3 and assets/words.json ({len(words)} words)")
+    if not words:
+        raise RuntimeError(f"Edge TTS returned no word timings for {voice}")
+    return words
+
+
+async def main() -> None:
+    ASSETS.mkdir(parents=True, exist_ok=True)
+    errors = []
+    for voice in VOICES:
+        for attempt in range(3):
+            try:
+                words = await synthesize(voice)
+                (ASSETS / "words.json").write_text(
+                    json.dumps(words, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8",
+                )
+                print(
+                    f"Wrote assets/voice.mp3 and assets/words.json "
+                    f"({len(words)} words, voice {voice})"
+                )
+                return
+            except Exception as error:  # network hiccup or blocked voice
+                errors.append(f"{voice} attempt {attempt + 1}: {error}")
+                await asyncio.sleep(3 * (attempt + 1))
+    raise SystemExit("Edge TTS failed:\n" + "\n".join(errors))
 
 
 if __name__ == "__main__":
